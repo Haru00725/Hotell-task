@@ -115,7 +115,7 @@ Turn a booking comment into room rules. Keys (omit if not needed): step_free(boo
   if (/stairs|wheelchair|ground floor|step.?free|walk/i.test(c)) f.step_free = true;
   if (/high|top floor|top half|upper|above (?:floor |the )?(?:2|second|2nd)|floor 3|quiet|street|bins|buses|traffic|woke/i.test(c)) f.min_floor = 3;
   if (/nothing above (?:the )?(?:second|2nd|2) floor|scared of heights|low floor/i.test(c)) f.max_floor = 2;
-  if (/bigger bed|larger bed|bigger room|larger room|extra bed|joining me|two of us|upgrade/i.test(c)) {
+  if (/bigger bed|larger bed|bigger room|larger room|extra bed|joining me|two of us|both of us|partner|coming with me|upgrade/i.test(c)) {
     f.min_room_type = b.room_type === 'double' || /family/i.test(c) ? 'family' : 'double';
   }
   const m = c.match(/room (\d{3})/i); if (m) f.room = m[1];
@@ -188,9 +188,13 @@ async function readNotice(text) {
   const r = await ai(`You plan a hotel's reaction to a notice. 20 rooms numbered like 304 (floor 3, rooms x01-x05). Hotel time now ${clock}.
 Return {"rooms":[every room that must be closed or emptied],"deadline":"HH:MM"|null,"until":"HH:MM"|null (when the rooms can be used again),"cleaners":number|null (only if the number of cleaners changes),"summary":string,"other_actions":string}.`, text);
   const found = [...text.matchAll(/\b([1-4]0[1-5])\b/g)].map(m => m[1]);
+  if (/above and below|every floor|all floors/i.test(text) && found.length) {
+    for (const rm of [...found]) for (const fl of [1, 2, 3, 4]) found.push(`${fl}${rm.slice(1)}`);
+  }
+  const uniqueRooms = [...new Set(found)];
   const at = mins(r?.deadline ?? text);
   const hours = /for (one|an|1) hour/i.test(text) && at !== null ? at + 60 : null;
-  const plan = { rooms: (r?.rooms?.length ? r.rooms : found).map(String), deadline: at, until: mins(r?.until) ?? hours, cleaners: r?.cleaners ?? null };
+  const plan = { rooms: (r?.rooms?.length ? r.rooms : uniqueRooms).map(String), deadline: at, until: mins(r?.until) ?? hours, cleaners: r?.cleaners ?? null };
   S.plans.push(plan);
   log('NOTICE PLAN (check this!)', JSON.stringify(plan), r?.other_actions || (r ? '' : 'AI unavailable'));
 }
